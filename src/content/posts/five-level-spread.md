@@ -38,6 +38,17 @@ def book_view(book: dict) -> dict:
         "spread": asks[0] - bids[0],
         "issues": issues,
     }
+
+
+sample_book = {
+    "bid_prices": [10, 9.99, 9.98, 9.97, 9.96],
+    "ask_prices": [10.02, 10.03, 10.04, 10.05, 10.06],
+    "bid_volumes": [20, 30, 40, 50, 60],
+    "ask_volumes": [35, 30, 25, 20, 15],
+}
+view = book_view(sample_book)
+assert round(view["spread"], 2) == 0.02 and not view["issues"]
+assert book_view({**sample_book, "ask_prices": []})["spread"] is None
 ```
 
 价差用卖一减买一。买价或卖价是空数组时，先记下问题并返回，不读取第一档。档位价格可以相等，所以这里只把买价变高、卖价变低当成顺序问题。数量为 0 时仍保留这一档，不要把空档删掉再比较。

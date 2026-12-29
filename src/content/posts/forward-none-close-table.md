@@ -55,6 +55,16 @@ def side_by_side_closes(
         }
         for trade_date in dates
     ]
+
+
+raw = [{"trade_date": d, "close": c} for d, c in
+       [("2026-05-06", 10), ("2026-05-07", 12), ("2026-05-08", 11)]]
+adjusted = [{"trade_date": d, "close": c} for d, c in
+            [("2026-05-07", 10), ("2026-05-08", 11), ("2026-05-11", 13)]]
+pairs = side_by_side_closes(raw, adjusted)
+assert [(r["close_none"], r["close_forward"]) for r in pairs] == [
+    (10, None), (12, 10), (11, 11), (None, 13)
+]
 ~~~
 
 同一天两列都有值时，数字可以不同：前复权会改写除权前的价格水平。差值复权（`forward_additive` / `backward_additive`）是另一组取值，本文不并排。

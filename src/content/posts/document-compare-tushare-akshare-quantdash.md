@@ -60,12 +60,12 @@ MARKET_TZ = {
 
 
 def day_bounds_ms(symbol: str, ymd: str) -> tuple[int, int]:
-    """把 YYYYMMDD 收成该标的市场时区的 00:00:00 和 23:59:59，单位毫秒。"""
+    """把 YYYYMMDD 收成该标的市场时区的 00:00:00 和 23:59:59.999，单位毫秒。"""
     suffix = symbol.rsplit(".", 1)[-1]
     tz = ZoneInfo(MARKET_TZ[suffix])
     year, month, day = int(ymd[0:4]), int(ymd[4:6]), int(ymd[6:8])
     start = datetime(year, month, day, tzinfo=tz)
-    end = datetime(year, month, day, 23, 59, 59, tzinfo=tz)
+    end = datetime(year, month, day, 23, 59, 59, 999000, tzinfo=tz)
     return int(start.timestamp() * 1000), int(end.timestamp() * 1000)
 
 
@@ -90,12 +90,15 @@ def daily_bars(symbols: list[str], start: str, end: str, adjust: str = "forward"
 watchlist = ["600519.SH", "00700.HK", "AAPL.US"]
 bars = daily_bars(watchlist, "20260501", "20260529", adjust="forward")
 for symbol, df in bars.items():
+    if df.empty:
+        print(symbol, "该区间无数据")
+        continue
     print(symbol, len(df), df["trade_date"].iloc[0], df["trade_date"].iloc[-1])
 ```
 
 `20260501` 到 `20260529` 是日历日示例，不是一份已核对过的交易日清单。返回的 `trade_date` 才是这只标的的交易日。接到数据后看首尾日期是否落在你要的区间里；日 K 的时间戳落在当天哪一分钟，以返回的 `timestamp` 为准。
 
-保存时把 `adjust` 写进文件名。前复权序列会在新的除权之后变化，下载日期也一起记下。复权取值和时区的进一步说明在 [复权参数和时间戳](/posts/kline-adjust-and-timestamps/)。四个市场的最小循环在 [一套代码取四个市场的 K 线](/posts/multi-market-klines/)。
+保存时把 `adjust` 写进文件名。前复权序列会在新的除权之后变化，下载日期也一起记下。复权取值和时区的进一步说明在 [复权参数和时间戳](/posts/kline-adjust-and-timestamps/)。四类标的的最小循环在 [一套代码取 A 股、ETF、港股和美股的日线](/posts/multi-market-klines/)。
 
 ## 问答
 

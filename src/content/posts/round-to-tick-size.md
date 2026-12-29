@@ -12,14 +12,24 @@ tags: [元数据, 报价, tick]
 `qd.instruments.get("600519.SH")` 返回的 `ext` 里看 `tick_size`。它不是 K 线字段，也不是快照字段。不同标的可以不同，所以不要写死 0.01。
 
 ```python
+from decimal import Decimal, ROUND_HALF_UP
+
+
 def round_to_tick(price: float, tick: float | None) -> float:
     if tick is None or tick <= 0:
         return price
-    steps = round(price / tick)
-    return round(steps * tick, 10)
+    step = Decimal(str(tick))
+    steps = (Decimal(str(price)) / step).to_integral_value(rounding=ROUND_HALF_UP)
+    return float(steps * step)
+
+
+assert round_to_tick(10.125, 0.01) == 10.13
+assert round_to_tick(10.124, 0.01) == 10.12
+assert round_to_tick(10.126, 0.05) == 10.15
+assert round_to_tick(10.126, None) == 10.126
 ```
 
-`round(..., 10)` 只是去掉二进制小数的尾巴。步长 0.01 时，示例价格 10.126 收到 10.13，10.124 收到 10.12。这两个价格是构造的，不是接口返回。
+这里选择 `ROUND_HALF_UP` 作为展示规则。例如 10.125 正好处在两个分位中间，按 0.01 的步长显示为 10.13。先转十进制再取整，可以避免二进制浮点数在临界点改变结果。步长 0.01 时，示例价格 10.126 收到 10.13，10.124 收到 10.12。这两个价格是构造的，不是接口返回。
 
 ```python
 import os
@@ -28,8 +38,8 @@ from quantdash import QuantDash
 qd = QuantDash(api_key=os.environ["QUANTDASH_API_KEY"])
 inst = qd.instruments.get("600519.SH")
 tick = inst.get("ext", {}).get("tick_size")
-quote = qd.quotes.get(symbols=["600519.SH"])[0]
-shown = round_to_tick(quote["last_price"], tick)
+quotes = qd.quotes.get(symbols=["600519.SH"])
+shown = round_to_tick(quotes[0]["last_price"], tick) if quotes else None
 ```
 
 整理后的价格用于展示或和涨跌停价比较。不要把它写回当成新的行情字段。

@@ -25,6 +25,8 @@ Wilder RSI 不用这 14 根的简单平均，而是把更早的平均值平滑�
 ```python
 def rsi_14(closes: list[float]) -> list[float | None]:
     """14 根涨跌的简单平均 RSI。不足、全平留空；只有上涨记 100。"""
+    if not closes:
+        return []
     out: list[float | None] = [None]
     gains: list[float] = []
     losses: list[float] = []
@@ -43,6 +45,14 @@ def rsi_14(closes: list[float]) -> list[float | None]:
         rs = avg_gain / avg_loss
         out.append(round(100 - 100 / (1 + rs), 2))
     return out
+
+
+# 15 个收盘价产生 14 次变动。前 7 次每次涨 2，后 7 次每次跌 1。
+sample = list(range(10, 26, 2)) + list(range(23, 16, -1))
+assert rsi_14(sample) == [None] * 14 + [66.67]
+assert rsi_14([10] * 15)[-1] is None
+assert rsi_14(list(range(15)))[-1] == 100.0
+assert rsi_14([]) == []
 ```
 
 ```python
@@ -60,7 +70,7 @@ frame = qd.klines.get(
 frame["rsi14"] = rsi_14(frame["close"].tolist())
 ```
 
-`count=60` 让末尾有一段已经满 14 根差分的结果。换 `adjust` 会改收盘价，RSI 也会变。文件名里写上 `forward`。
+`count=60` 指最多取 60 根。至少要有 15 个有效收盘价，才可能算出第一个 RSI。换 `adjust` 会改收盘价，RSI 也会变。文件名里写上 `forward`。
 
 ## 问答
 

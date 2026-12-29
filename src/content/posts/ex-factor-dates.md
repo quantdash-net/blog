@@ -52,6 +52,12 @@ def ex_dates(
         kept.append({"timestamp": ts, "ex_factor": item["ex_factor"]})
     kept.sort(key=lambda item: item["timestamp"])
     return kept
+
+
+sample = {"A": [{"timestamp": t, "ex_factor": 1.01} for t in (400, 100, 300, 200)]}
+assert [r["timestamp"] for r in ex_dates(sample, "A", 200, 300)] == [200, 300]
+assert ex_dates(sample, "A", 201, 299) == []
+assert ex_dates(sample, "B") is None
 ~~~
 
 起点和终点上的记录会留下。区间外的丢掉。筛完仍是空列表时，表示这个区间里没有除权日，不要把它写成缺数据。

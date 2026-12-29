@@ -32,9 +32,14 @@ def bollinger_20(closes: list[float]) -> list[dict]:
             }
         )
     return rows
+
+
+bands = bollinger_20([10] * 19 + [12])
+assert bands[18]["ma20"] is None
+assert bands[19] == {"ma20": 10.10, "upper": 10.99, "lower": 9.21}
 ```
 
-这里的标准差用窗口里 19 做分母，和 pandas `Series.std()` 的默认口径一致。均线、上轨和下轨在运算完成后再四舍五入到两位。示例最后一根的均线会高于 10，上轨在均线之上，下轨在均线之下。
+这里的标准差用窗口里 19 做分母，和 pandas `Series.std()` 的默认口径一致。均线、上轨和下轨在运算完成后再四舍五入到两位。最后一根的均线是 10.10，样本方差是 0.20，上轨 10.99，下轨 9.21。若改用总体标准差，分母会变成 20，轨道也会随之改变。
 
 ```python
 import os

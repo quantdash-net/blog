@@ -24,6 +24,11 @@ def drop_before_listing(rows: list[dict], listing_date: str | None) -> list[dict
     if not listing_date:
         return list(rows)
     return [row for row in rows if row["trade_date"] >= listing_date]
+
+
+sample = [{"trade_date": "2019-12-31"}, {"trade_date": "2020-01-02"}]
+assert drop_before_listing(sample, "2020-01-02") == sample[1:]
+assert drop_before_listing(sample, None) == sample
 ```
 
 上市日是 `2020-01-02` 时，`2019-12-31` 会被丢掉，`2020-01-02` 会留下。`listing_date` 为空时，函数原样返回，避免把整段历史清空。

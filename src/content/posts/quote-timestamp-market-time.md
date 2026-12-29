@@ -23,10 +23,8 @@ tags: ["实时行情", "时间戳", "多市场", "Python SDK"]
 ## 取快照并换算
 
 ~~~python
-import os
 from datetime import datetime
 from zoneinfo import ZoneInfo
-from quantdash import QuantDash
 
 SUFFIX_TZ = {
     "SH": "Asia/Shanghai",
@@ -45,12 +43,16 @@ def market_time(symbol: str, timestamp_ms: int | None) -> str | None:
     if tz is None:
         return None
     return datetime.fromtimestamp(timestamp_ms / 1000, ZoneInfo(tz)).strftime("%Y-%m-%d %H:%M:%S %Z")
+~~~
 
+~~~python
+import os
+from quantdash import QuantDash
 
 qd = QuantDash(api_key=os.environ["QUANTDASH_API_KEY"])
 quotes = qd.quotes.get(symbols=["600519.SH", "00700.HK", "AAPL.US"])
 for q in quotes:
-    print(q["symbol"], q["timestamp"], market_time(q["symbol"], q.get("timestamp")))
+    print(q["symbol"], q.get("timestamp"), market_time(q["symbol"], q.get("timestamp")))
 ~~~
 
 ## 同一个毫秒，不同市场的本地时间
@@ -59,6 +61,9 @@ for q in quotes:
 
 ~~~python
 stamp = 1781766000000  # 构造的毫秒
+assert market_time("600519.SH", stamp).startswith("2026-06-18 15:00:00")
+assert market_time("AAPL.US", stamp).startswith("2026-06-18 03:00:00")
+assert market_time("600519.SH", 1781812800000).startswith("2026-06-19 04:00:00")
 for symbol in ["600519.SH", "00700.HK", "AAPL.US"]:
     print(symbol, market_time(symbol, stamp))
 ~~~

@@ -20,6 +20,8 @@ tags: [数据质量, K线, 复权]
 下面的数组是构造出来的示例，用来拦住缺字段、乱序，以及最高价装不下开盘和收盘的情况。它不是某次接口返回。
 
 ```python
+import math
+
 REQUIRED_KLINE_FIELDS = ("timestamp", "open", "high", "low", "close", "volume", "amount")
 
 
@@ -33,10 +35,15 @@ def kline_issues(data: dict) -> list[str]:
     if len(set(lengths.values())) != 1:
         return [f"数组长度不一致: {lengths}"]
 
+    if not lengths["timestamp"]:
+        return ["没有 K 线，请核对代码和时间范围"]
     issues: list[str] = []
     seen: set[int] = set()
     previous: int | None = None
     for i, ts in enumerate(data["timestamp"]):
+        if not isinstance(ts, int) or isinstance(ts, bool):
+            issues.append(f"第 {i} 根时间戳不是毫秒整数")
+            continue
         if ts in seen:
             issues.append(f"第 {i} 根时间戳重复: {ts}")
         seen.add(ts)
@@ -44,6 +51,11 @@ def kline_issues(data: dict) -> list[str]:
             issues.append(f"第 {i} 根时间戳没有递增: {previous} -> {ts}")
         previous = ts
 
+        values = [data[key][i] for key in REQUIRED_KLINE_FIELDS[1:]]
+        if any(not isinstance(v, (int, float)) or isinstance(v, bool)
+               or not math.isfinite(v) for v in values):
+            issues.append(f"第 {i} 根有缺值或非有限数")
+            continue
         open_, high, low, close = (data[key][i] for key in ("open", "high", "low", "close"))
         if high < open_ or high < close or high < low or low > open_ or low > close:
             issues.append(f"第 {i} 根 OHLC 不闭合: o={open_} h={high} l={low} c={close}")
@@ -52,11 +64,21 @@ def kline_issues(data: dict) -> list[str]:
         if data["amount"][i] < 0:
             issues.append(f"第 {i} 根成交额为负: {data['amount'][i]}")
     return issues
+
+
+sample = {
+    "timestamp": [3, 2, 2], "open": [10, 10, 10], "high": [11, 11, 11],
+    "low": [9, 9, 9], "close": [12, 10, 10],
+    "volume": [0, -1, 2], "amount": [0, 0, 20],
+}
+assert len(kline_issues(sample)) == 5
+assert "缺少字段" in kline_issues({})[0]
+assert "长度不一致" in kline_issues({**sample, "volume": []})[0]
 ```
 
 一组故意写坏的数据会得到这些结果：缺 `amount` 时只报告缺字段；长度不同时停止后续检查；时间戳 `3, 2, 2` 会同时报告倒序和重复；`high` 小于 `close`、成交量为负也会各留下一条。全为 0 的成交量可以通过这些规则，因为 0 并不违反“不能为负”。停牌或无成交是否应该是 0，文档没有写。
 
-批量接口 `/v1/klines/batch` 的 `data` 是“代码到列式 K 线”的字典。对每个值调用一次 `kline_issues` 即可。某个代码缺失时，函数不会出现在字典里，这要和请求列表对一下，见异常处理那一篇。
+批量接口 `/v1/klines/batch` 的 `data` 是“代码到列式 K 线”的字典。对每个值调用一次 `kline_issues` 即可。某个代码缺失时，字典里没有对应的键，这要和请求列表对一下，见异常处理那一篇。
 
 ## 复权标记要和数组一起保存
 
@@ -75,16 +97,34 @@ Python SDK 0.1.0 在 `to_dataframe=True` 时还会做这些事：
 `trade_date` 由毫秒时间戳按代码后缀的时区格式化。检查时可以重算一遍，和返回列对比：
 
 ```python
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+
 def trade_dates_match(symbol: str, timestamps: list[int], trade_dates: list[str]) -> list[str]:
+    if len(timestamps) != len(trade_dates):
+        return ["timestamp 与 trade_date 长度不一致"]
+    zones = {"SH": "Asia/Shanghai", "SZ": "Asia/Shanghai", "BJ": "Asia/Shanghai",
+             "HK": "Asia/Hong_Kong", "US": "America/New_York"}
+    suffix = symbol.rsplit(".", 1)[-1].upper()
+    if suffix not in zones:
+        raise ValueError("无法确定交易时区")
+    zone = ZoneInfo(zones[suffix])
     issues = []
     for i, (ts, label) in enumerate(zip(timestamps, trade_dates)):
-        expected, _clock = format_bar_time(symbol, ts)
+        expected = datetime.fromtimestamp(ts / 1000, zone).date().isoformat()
         if label != expected:
             issues.append(f"第 {i} 根 trade_date={label}，按后缀时区应为 {expected}")
     return issues
+
+
+midnight = [1767196800000]
+assert trade_dates_match("600519.SH", midnight, ["2026-01-01"]) == []
+assert trade_dates_match("AAPL.US", midnight, ["2025-12-31"]) == []
+assert trade_dates_match("600519.SH", midnight, [])
 ```
 
-`format_bar_time` 与后缀时区表在 [复权参数和时间戳](/posts/kline-adjust-and-timestamps/) 中，两篇使用同一实现。用上海零点的毫秒去对 A 股，日期是当天；用同一毫秒去对 `.US`，日期是前一天的中午。这个差异是时区换算，不是两根不同的 K 线。
+这里先检查两列长度，避免 `zip` 忽略多出来的记录。日期换算与[复权参数和时间戳](/posts/kline-adjust-and-timestamps/)使用相同的市场时区。用上海零点的毫秒去对 A 股，日期是当天；用同一毫秒去对 `.US`，日期会落在前一天，具体时刻随夏令时变化。这个差异是时区换算，不是两根不同的 K 线。
 
 ## 标的元数据只能做有限的辅助
 

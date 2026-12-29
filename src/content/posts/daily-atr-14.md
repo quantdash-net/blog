@@ -37,6 +37,8 @@ def atr_14(
     """14 根 True Range 的简单平均 ATR。不足留空。"""
     if not (len(highs) == len(lows) == len(closes)):
         raise ValueError("highs、lows、closes 长度必须一致")
+    if not closes:
+        return []
     out: list[float | None] = [None]
     trs: list[float] = []
     for i in range(1, len(closes)):
@@ -65,7 +67,10 @@ sample_closes = [
     9.8, 10.0, 10.1, 10.5, 10.6, 10.7, 11.0, 11.2,
     10.9, 11.3, 11.5, 11.4, 11.7, 11.8, 12.0, 11.9,
 ]
-print(atr_14(sample_highs, sample_lows, sample_closes))
+values = atr_14(sample_highs, sample_lows, sample_closes)
+assert values == [None] * 14 + [0.7071, 0.6929]
+assert atr_14([], [], []) == []
+print(values[-2:])
 ~~~
 
 按上面的定义跑一遍，结果是前 14 个 `None`，随后两根为 `0.7071` 与 `0.6929`。

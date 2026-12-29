@@ -31,6 +31,9 @@ rows = frame.to_dict("records")
 下面三行是构造的，用来看缺字段，不是某次快照。
 
 ~~~python
+import math
+
+
 def turnover_table(rows: list[dict]) -> list[dict]:
     """整理换手率。缺字段留空，不把 0 当成缺失填充。"""
     out = []
@@ -42,16 +45,26 @@ def turnover_table(rows: list[dict]) -> list[dict]:
             ext = row.get("ext") or {}
             if ext.get("turnover_rate") is not None:
                 rate = ext["turnover_rate"]
-        points = None if rate is None else round(rate * 100, 2)
+        points = None
+        if isinstance(rate, (int, float)) and math.isfinite(rate):
+            points = round(rate * 100, 2)
         out.append({
             "symbol": row.get("symbol"),
             "last_price": row.get("last_price"),
             "turnover_rate_points": points,
         })
     return out
+
+
+sample = [
+    {"symbol": "A", "ext.turnover_rate": 0.0123},
+    {"symbol": "B", "ext": {"turnover_rate": 0.0}},
+    {"symbol": "C", "ext.turnover_rate": float("nan")},
+]
+assert [r["turnover_rate_points"] for r in turnover_table(sample)] == [1.23, 0.0, None]
 ~~~
 
-函数兼容展平列与嵌套 `ext` 两种形状；正文路径以 `to_dataframe=True` 的 `ext.turnover_rate` 为准。值为 `0` 时仍然是 0，表示换手率为 0，与缺失不同。
+函数兼容展平列与嵌套 `ext` 两种形状；正文路径以 `to_dataframe=True` 的 `ext.turnover_rate` 为准。DataFrame 的缺失值可能变成 `NaN`，直接乘 100 仍是 `NaN`。这里把它和缺字段都转成 `None`，同时保留实际的零换手率。
 
 流通股本和总股本在标的元数据里，见 [用流通股本和总股本整理一张股本表](/posts/share-capital-table/)。那篇不计算换手率；这篇也不去读股本。
 

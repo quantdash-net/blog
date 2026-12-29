@@ -13,6 +13,7 @@ tags: [SQLite, K线, 复权]
 
 ```python
 import sqlite3
+from contextlib import closing
 
 DDL = """
 CREATE TABLE IF NOT EXISTS daily_bars (
@@ -65,9 +66,9 @@ def upsert_daily(conn: sqlite3.Connection, rows: list[dict]) -> None:
 sample = [
     {
         "symbol": "600519.SH",
-        "timestamp": 1777564800000,
+        "timestamp": 1777996800000,
         "adjust": "forward",
-        "trade_date": "2026-05-01",
+        "trade_date": "2026-05-06",
         "open": 10.0,
         "high": 11.0,
         "low": 9.5,
@@ -78,7 +79,19 @@ sample = [
 ]
 ```
 
-从接口接到 DataFrame 之后，补上 `adjust` 再写入：
+先用内存库验证主键。第一轮写入前复权数据，再用同一个主键订正收盘价，最后为同一根日线增加不复权记录。表里应当恰好有两行。
+
+```python
+with closing(sqlite3.connect(":memory:")) as conn:
+    conn.execute(DDL)
+    upsert_daily(conn, sample)
+    upsert_daily(conn, [{**sample[0], "close": 10.8}])
+    upsert_daily(conn, [{**sample[0], "adjust": "none"}])
+    actual = conn.execute("SELECT adjust, close FROM daily_bars ORDER BY adjust").fetchall()
+    assert actual == [("forward", 10.8), ("none", 10.5)]
+```
+
+从接口接到 DataFrame 后，补上 `adjust` 再写入。下面使用当前目录的 `daily_bars.sqlite3`，不要把前面的构造行混进实盘库。
 
 ```python
 import os
@@ -96,6 +109,10 @@ frame = qd.klines.get(
 rows = frame.to_dict("records")
 for row in rows:
     row["adjust"] = adjust
+
+with closing(sqlite3.connect("daily_bars.sqlite3")) as conn:
+    conn.execute(DDL)
+    upsert_daily(conn, rows)
 ```
 
 `amount` 的单位文档没有写成元或千元。表里照原样保存，不要在入库时乘一个未说明的系数。

@@ -61,6 +61,12 @@ def last_n_on_or_before(
     if n <= 0:
         return []
     return kept[-n:]
+
+
+sample = [{"timestamp": t} for t in (500, 100, 400, 200, 300)]
+last_two = last_n_on_or_before(sample, end_ms=400, n=2)
+assert [r["timestamp"] for r in last_two] == [300, 400]
+assert last_n_on_or_before(sample, 99, 2) == []
 ~~~
 
 若只要一段闭区间的日线，也可以同时传 `start_time` 和 `end_time`。两种写法不要混成“既说最近 N 根、又说必须铺满整月”。

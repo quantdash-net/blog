@@ -5,7 +5,7 @@ date: 2026-11-12
 category: 接口教程
 tags: [Python SDK, K线, 实时行情, pandas, 入门]
 ---
-上一篇 [klines.get 入门](/posts/multi-market-klines/) 讲了用一个调用取四个市场的日 K。这篇把环境、鉴权、时间区间、批量、日内分时、实时快照和 pandas 收成一个可以直接放进项目的取数模块。
+上一篇 [klines.get 入门](/posts/multi-market-klines/) 讲了用一个调用取 A 股、ETF、港股和美股的日 K。这篇把环境、鉴权、时间区间、批量、日内分时、实时快照和 pandas 收成一个可以直接放进项目的取数模块。
 
 参数和取值以我们的 [中文文档](https://docs.quantdash.net/zh-Hans) 为准。示例里的 API Key 从环境变量读取，不要写进代码或提交到 Git。
 
@@ -16,10 +16,10 @@ tags: [Python SDK, K线, 实时行情, pandas, 入门]
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
-pip install quantdash pandas
+python -m pip install "quantdash==0.1.0" pandas requests tzdata
 ```
 
-安装完成后可以确认一下版本：
+以下示例按 SDK 0.1.0 验证。先运行单只 A 股日线，看到数据后再按账户权限选择分钟线、批量或快照示例。安装后检查版本。
 
 ```bash
 python -c "import quantdash; print(quantdash.__version__)"
@@ -72,7 +72,7 @@ print(df[["symbol", "name", "trade_date", "open", "high", "low", "close", "volum
 
 `period` 的取值分两组。日线类：`1d`（日）、`1w`（周）、`1M`（月）、`1Q`（季）、`1Y`（年），文档标注覆盖 A 股、美股、港股；分钟线：`1m`、`5m`、`15m`、`30m`、`60m`，文档标注适用于 A 股。注意 `1M` 是月线、`1m` 是 1 分钟线，大小写不能写错。
 
-分钟 K 线返回的时间列是 `trade_time`，日线类返回的是 `trade_date`：
+SDK 0.1.0 会同时生成 `trade_date` 和 `trade_time`。查看日线时按交易日对照，分钟线用包含时分秒的 `trade_time` 区分同日各根。
 
 ```python
 df_5m = qd.klines.get("600519.SH", period="5m", count=48, to_dataframe=True)
@@ -89,22 +89,26 @@ print(df_5m[["trade_time", "open", "close", "volume"]].tail())
 
 ```python
 import datetime as dt
+from zoneinfo import ZoneInfo
 
-def to_ms(d: dt.datetime) -> int:
-    return int(d.timestamp() * 1000)
+def shanghai_midnight(year, month, day):
+    local = dt.datetime(year, month, day, tzinfo=ZoneInfo("Asia/Shanghai"))
+    return int(local.timestamp() * 1000)
 
-start = to_ms(dt.datetime(2026, 5, 1))
-end = to_ms(dt.datetime(2026, 5, 31))
+# 上海时间 5 月 1 日零点至 5 月 31 日最后一毫秒
+start = shanghai_midnight(2026, 5, 1)
+end = shanghai_midnight(2026, 6, 1) - 1
+assert end - start + 1 == 31 * 86_400_000
 df_may = qd.klines.get("600519.SH", period="1d", start_time=start, end_time=end,
                        adjust="forward", to_dataframe=True)
 print(f"区间内共 {len(df_may)} 根 K 线")
 ```
 
-只传 `end_time` 加 `count`，就是"截止到某个时间点的最近 N 根"，适合在回测里模拟"当时能看到的数据"：
+若要包含 6 月 1 日全天，把终点设在上海时间 6 月 2 日零点前一毫秒。这样在 UTC 服务器上运行也能得到相同的请求边界。`end_time` 只限定 K 线时间，不能还原当时可见的复权版本。
 
 ```python
-end = to_ms(dt.datetime(2026, 6, 1))
-df_before = qd.klines.get("600519.SH", period="1d", count=20, end_time=end, to_dataframe=True)
+end = shanghai_midnight(2026, 6, 2) - 1
+df_before = qd.klines.get("600519.SH", period="1d", count=20, end_time=end, adjust="none", to_dataframe=True)
 ```
 
 REST 文档中单次请求的 `count` 默认 100、最大 10000。需要更长的历史时，可以按时间区间分段请求再拼接。
@@ -118,8 +122,14 @@ symbols = ["600519.SH", "000001.SZ", "510300.SH"]
 dfs = qd.klines.batch(symbols, period="1d", count=60, adjust="forward",
                       to_dataframe=True, show_progress=True)
 
-for sym, df in dfs.items():
-    print(sym, len(df), df["close"].iloc[-1])
+for sym in symbols:
+    df = dfs.get(sym)
+    if df is None:
+        print(sym, "响应中缺少该代码")
+    elif df.empty:
+        print(sym, "无日线")
+    else:
+        print(sym, len(df), df["close"].iloc[-1])
 ```
 
 `klines.batch` 同样支持 `start_time`、`end_time`。`show_progress=True` 会显示进度条。
@@ -128,7 +138,7 @@ for sym, df in dfs.items():
 
 ## 第六步：日内分时
 
-日内分时接口返回**当日**的分钟级数据，默认周期 `1m`，SDK 文档列出的可选周期是 `1m`、`5m`、`15m`、`30m`、`60m`：
+日内分时接口返回当日的分钟级数据，默认周期 `1m`。[分时接口定义](https://docs.quantdash.net/zh-hans/api-reference/日内分时/获取日内分时数据.md)还列出 `5m`、`10m`、`15m`、`30m`、`60m`。历史分钟 K 线的周期选项与分时不同，不能直接照搬。
 
 ```python
 df_today = qd.klines.intraday("600519.SH", count=5, to_dataframe=True)
@@ -152,7 +162,7 @@ quotes = qd.quotes.get(symbols=["600519.SH", "00700.HK", "AAPL.US"], to_datafram
 print(quotes[["symbol", "last_price", "prev_close", "volume", "ext.name", "ext.change_pct"]])
 ```
 
-**按标的池查询**，一次拉取整个市场：
+**按标的池查询**需要相应权限。只查自选股时可跳过这一步，不影响下方代码。
 
 ```python
 all_a = qd.quotes.get(universes=["CN_Stock"], to_dataframe=True)
@@ -177,7 +187,10 @@ import pandas as pd
 
 frames = []
 for sym, df in dfs.items():
-    frames.append(df.assign(symbol=sym))
+    if not df.empty:
+        frames.append(df.assign(symbol=sym))
+if not frames:
+    raise ValueError("没有可供拼接的日线，请检查请求范围与权限")
 panel = pd.concat(frames, ignore_index=True)
 panel["trade_date"] = pd.to_datetime(panel["trade_date"])
 panel = panel.sort_values(["symbol", "trade_date"])
@@ -209,8 +222,8 @@ top = quotes.sort_values("ext.change_pct", ascending=False).head(10)
 历史日 K 一般不会变化（复权口径除外），可以落盘缓存，减少重复请求：
 
 ```python
-panel.to_csv("daily_klines.csv", index=False)
-# 或者安装 pyarrow 后：panel.to_parquet("daily_klines.parquet")
+panel.to_csv("daily_klines_forward.csv", index=False)
+# 或者安装 pyarrow 后：panel.to_parquet("daily_klines_forward.parquet")
 ```
 
 如果缓存的是复权价格，要在文件名或字段里记下复权方式，因为新的除权发生后，前复权价格会整体变化。
@@ -252,10 +265,9 @@ print(df[["dt", "open", "high", "low", "close", "volume"]])
 
 ```python
 # data_source.py
-import time
 from quantdash import QuantDash, AuthenticationError, PermissionError, RateLimitError
 
-_qd = QuantDash()  # 读取 QUANTDASH_API_KEY
+_qd = QuantDash(max_retries=3)  # 由 SDK 负责重试
 
 
 def daily_bars(symbols, count=250, adjust="forward"):
@@ -266,32 +278,31 @@ def daily_bars(symbols, count=250, adjust="forward"):
 
 def snapshot(symbols=None, universe=None):
     """实时快照：传 symbols 或 universe 二选一。"""
+    if bool(symbols) == bool(universe):
+        raise ValueError("请只提供一组代码或一个标的池")
     if universe:
         return _qd.quotes.get(universes=[universe], to_dataframe=True)
     return _qd.quotes.get(symbols=list(symbols), to_dataframe=True)
 
 
-def safe_call(fn, *args, retries=3, wait=2.0, **kwargs):
-    """统一处理鉴权、权限和限流错误。"""
-    for attempt in range(retries):
-        try:
-            return fn(*args, **kwargs)
-        except AuthenticationError:
-            raise SystemExit("API Key 无效或缺失，请检查 QUANTDASH_API_KEY")
-        except PermissionError as exc:
-            raise SystemExit(f"当前方案没有该功能或市场的权限：{exc}")
-        except RateLimitError:
-            time.sleep(wait * (attempt + 1))
-    raise RuntimeError("多次触发限流，请降低请求频率")
+def safe_call(fn, *args, **kwargs):
+    try:
+        return fn(*args, **kwargs)
+    except AuthenticationError:
+        raise SystemExit("请检查 QUANTDASH_API_KEY") from None
+    except PermissionError:
+        raise SystemExit("请检查账户对应的市场和接口权限") from None
+    except RateLimitError:
+        raise SystemExit("本轮请求仍受限，请降低后续任务频率") from None
 ```
 
-使用时：
+将这段代码保存为 `data_source.py`。SDK 已对限流执行有限重试，外层只负责给出提示，避免重复请求。详见[行情请求错误排查](/posts/market-data-request-errors/)。下面在同目录调用。
 
 ```python
 from data_source import daily_bars, snapshot, safe_call
 
 bars = safe_call(daily_bars, ["600519.SH", "00700.HK", "AAPL.US"], count=120)
-quotes = safe_call(snapshot, universe="HK_Stock")
+quotes = safe_call(snapshot, symbols=["600519.SH"])
 ```
 
 这里的异常类（`AuthenticationError`、`PermissionError`、`RateLimitError`）都由 SDK 包直接导出。以后要换数据源或加缓存，只需要改 `data_source.py`。
@@ -314,7 +325,7 @@ quotes = safe_call(snapshot, universe="HK_Stock")
 
 | 现象 | 可能原因 | 处理方法 |
 | --- | --- | --- |
-| 初始化时报需要 API Key | 环境变量没有在当前终端或进程中生效 | 在同一个终端里 `echo $QUANTDASH_API_KEY` 确认；IDE 里运行要单独配置环境变量 |
+| 初始化时报需要 API Key | 环境变量没有在当前终端或进程中生效 | 在同一个终端里 `python -c "import os; print(bool(os.getenv('QUANTDASH_API_KEY')))"` 确认；IDE 里运行要单独配置环境变量 |
 | 401 | API Key 无效或缺失 | 检查 Key 是否复制完整、是否已在控制台删除 |
 | 403 | 当前方案不包含该功能或市场 | 确认订阅了对应市场；分钟 K 线和日 K 线是不同权限 |
 | 429 | 请求频率超限 | 降低频率，多只标的改用批量接口；REST 返回中的 `retry_after_ms` 是建议等待时间 |

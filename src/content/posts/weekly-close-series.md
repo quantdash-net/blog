@@ -47,6 +47,15 @@ def weekly_closes(rows: list[dict]) -> list[dict]:
             continue
         out.append({"trade_date": trade_date, "close": close})
     return out
+
+
+sample = [
+    {"timestamp": 4, "trade_date": "2026-06-26", "close": 12},
+    {"timestamp": 3, "close": 11},
+    {"timestamp": 2, "trade_date": "2026-06-12"},
+    {"timestamp": 1, "trade_date": "2026-06-05", "close": 10},
+]
+assert [x["close"] for x in weekly_closes(sample)] == [10, 12]
 ~~~
 
 `1w` 是周线，`1m` 是 1 分钟线。分钟线在简介里标注为 A 股。两边按各自文档的周期传，不要混用。

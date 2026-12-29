@@ -1,5 +1,5 @@
 ---
-title: 一套代码取四个市场的 K 线：klines.get 入门
+title: 一套代码取 A 股、ETF、港股和美股的日线：klines.get 入门
 description: 用 QuantDash Python SDK 的 qd.klines.get，只换标的代码就能拿到 A 股、ETF、港股、美股的日 K 数据。
 date: 2026-11-01
 category: 接口教程
@@ -59,7 +59,7 @@ print(df[["trade_date", "open", "high", "low", "close", "volume"]])
 - `adjust`：复权方式，`forward` 前复权、`backward` 后复权、`none` 不复权，另有加法复权 `forward_additive` / `backward_additive`。
 - `to_dataframe=True`：返回 DataFrame，常用字段有 `trade_date`、`open`、`high`、`low`、`close`、`volume`。
 
-## 四个市场，一个循环
+## 四类标的，一个循环
 
 把上面的调用放进循环，只换代码：
 
@@ -85,7 +85,7 @@ for market, symbol in SYMBOLS.items():
         last = df.iloc[-1]
         print(f"{market} {symbol} 最新日期 {last['trade_date']}，收盘 {last['close']}")
     except Exception as exc:
-        print(f"{market} {symbol} 请求失败：{exc}")
+        print(market, symbol, "请求失败", type(exc).__name__, getattr(exc, "status_code", None))
 ```
 
 单个市场失败不会中断整个循环，最后可以汇总哪些市场出了问题。官方示例里还加了字段校验，缺字段会直接报出来，完整版本直接运行即可：

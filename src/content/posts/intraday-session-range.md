@@ -9,7 +9,7 @@ tags: [日内分时, K线, Python SDK]
 
 ## count 决定最多拿回多少根
 
-[分时接口](https://docs.quantdash.net/zh-hans/api-reference/日内分时/获取日内分时数据.md) 把 `count` 定义成最大返回条数，默认 100，最大 10000。周期可用 `1m`、`5m`、`15m`、`30m`、`60m`。分钟线在简介里标注为 A 股，例子用 `600519.SH`。
+[分时接口](https://docs.quantdash.net/zh-hans/api-reference/日内分时/获取日内分时数据.md) 把 `count` 定义成最大返回条数，默认 100，最大 10000。周期可用 `1m`、`5m`、`10m`、`15m`、`30m`、`60m`。分钟线在简介里标注为 A 股，例子用 `600519.SH`。
 
 调用时显式传入 `count`。本文传入允许的上限 10000，表示这次最多拿回 10000 根：
 

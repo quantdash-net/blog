@@ -17,7 +17,7 @@ tags: [公告, 入门]
 
 ## 从哪里开始
 
-先跑通日 K：[一套代码取四个市场的 K 线](/posts/multi-market-klines/)。需要把环境、批量、快照和分时串起来，看 [Python SDK 教程](/posts/python-sdk-klines-quotes-tutorial/)。
+先跑通日 K：[一套代码取 A 股、ETF、港股和美股的日线](/posts/multi-market-klines/)。需要把环境、批量、快照和分时串起来，看 [Python SDK 教程](/posts/python-sdk-klines-quotes-tutorial/)。
 
 - 官网：<https://quantdash.net/>
 - 中文文档：<https://docs.quantdash.net/zh-Hans>

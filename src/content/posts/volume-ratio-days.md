@@ -28,11 +28,20 @@ def relative_to_prior_20(volumes: list[float]) -> list[float | None]:
 
 
 def highest_days(rows: list[dict], n: int = 3) -> list[dict]:
-    scored = [row for row in rows if row["rel20"] is not None]
+    import math
+
+    if n <= 0:
+        return []
+    scored = [r for r in rows if r.get("rel20") is not None and math.isfinite(r["rel20"])]
     return sorted(scored, key=lambda row: row["rel20"], reverse=True)[:n]
+
+
+assert relative_to_prior_20([100] * 20 + [300]) == [None] * 20 + [3.0]
+assert relative_to_prior_20([0] * 20 + [300])[-1] is None
+assert highest_days([{"rel20": float("nan")}, {"rel20": 3}]) == [{"rel20": 3}]
 ```
 
-下面的成交量是示例：前 20 根是 100，下一根是 300。那一根相对此前 20 根均量是 3。
+构造序列的前 20 根成交量均为 100，下一根为 300。把当天排除在分母之外，结果为 3。如果把当天也放进 20 根的窗口，分母会变成 110。下面再换成接口返回的成交量，按相对倍数降序取前三天。
 
 ```python
 import os
@@ -47,6 +56,8 @@ frame = qd.klines.get(
     to_dataframe=True,
 )
 frame["rel20"] = relative_to_prior_20(frame["volume"].tolist())
+for item in highest_days(frame.to_dict("records")):
+    print(item["trade_date"], item["rel20"])
 ```
 
 `adjust="none"` 只固定价格口径。成交量仍用返回的 `volume`，不要因为换了复权就去改数量。

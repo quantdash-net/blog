@@ -39,6 +39,18 @@ def group_symbols(records: list[dict], requested: list[str]) -> dict:
         groups.setdefault((region, kind), []).append(symbol)
     missing = [symbol for symbol in requested if symbol not in found]
     return {"missing": missing, "groups": groups}
+
+
+sample = [
+    {"symbol": "A", "region": "CN", "type": "stock"},
+    {"symbol": "B", "region": "CN", "type": "etf"},
+    {"symbol": "C", "region": "US", "type": "stock"},
+    {"symbol": "D", "region": "HK"},
+]
+grouped = group_symbols(sample, ["A", "B", "C", "D", "E"])
+assert grouped["groups"][("CN", "stock")] == ["A"]
+assert grouped["groups"][("CN", "etf")] == ["B"]
+assert grouped["missing"] == ["D", "E"]
 ```
 
 `("CN", "stock")` 和 `("CN", "etf")` 是两组。缺了 `region` 或 `type` 的记录不进组，对应代码仍会出现在 `missing` 里，避免把它悄悄算进某一类。

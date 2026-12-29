@@ -9,7 +9,7 @@ tags: [日内分时, 批量接口, Python SDK]
 
 ## 显式传入 count
 
-[批量分时](https://docs.quantdash.net/zh-hans/api-reference/日内分时/批量获取日内分时数据.md) 把 `count` 定义成最大返回条数，默认 100，最大 10000。周期默认 `1m`，也可用 `5m`、`15m`、`30m`、`60m`。分钟线在简介里标注为 A 股，例子用沪深代码。SDK 0.1.0 默认每 100 只一组。要明确每只最多拿多少根，就传入 `count`。
+[批量分时](https://docs.quantdash.net/zh-hans/api-reference/日内分时/批量获取日内分时数据.md) 把 `count` 定义成最大返回条数，默认 100，最大 10000。周期默认 `1m`，也可用 `5m`、`10m`、`15m`、`30m`、`60m`。分钟线在简介里标注为 A 股，例子用沪深代码。SDK 0.1.0 默认每 100 只一组。要明确每只最多拿多少根，就传入 `count`。
 
 ```python
 import os
@@ -54,6 +54,13 @@ def last_bars(bars_by_symbol: dict[str, list[dict]], requested: list[str]) -> di
             "bars": len(bars),
         })
     return {"missing": missing, "rows": rows}
+
+
+sample = {"A": [{"timestamp": 200, "close": 11}, {"timestamp": 100, "close": 10}], "B": []}
+latest = last_bars(sample, ["A", "B", "C"])
+assert latest["rows"][0]["close"] == 11
+assert latest["rows"][1]["bars"] == 0
+assert latest["missing"] == ["C"]
 ```
 
 `bars` 小于传入的 `count`，只说明这只标的没有拿满上限。盘中最晚一根还会随当日分钟线更新。快照大约每 3 秒刷新一次，说的是 `quotes`，不是这批分时的最后一根。

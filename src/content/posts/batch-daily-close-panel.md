@@ -55,9 +55,21 @@ def close_panel(bars_by_symbol: dict[str, list[dict]], requested: list[str]) -> 
             row[symbol] = closes[-1] if closes else None
         rows.append(row)
     return {"missing": missing, "rows": rows}
+
+
+sample = {
+    "A": [{"trade_date": "2026-05-06", "close": 10},
+          {"trade_date": "2026-05-07", "close": 11}],
+    "B": [{"trade_date": "2026-05-07", "close": 20}],
+    "C": [],
+}
+panel = close_panel(sample, ["A", "B", "C", "D"])
+assert panel["missing"] == ["D"]
+assert panel["rows"][0] == {"trade_date": "2026-05-06", "A": 10, "B": None, "C": None}
+assert panel["rows"][1]["B"] == 20
 ```
 
-一只标的没有某个交易日时，这一格是空，不用前一天的收盘价补上。同一天有多行时，保留最后一行的 `close`。
+B 只缺第一天，C 返回了空表，D 连代码都没返回。前两种在面板里留空，D 单独记在 `missing`。不要用前一天的收盘价填空。同一天有多行时，保留最后一行的 `close`。
 
 ## 问答
 

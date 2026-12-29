@@ -29,10 +29,12 @@ Python SDK 0.1.0 的 `klines.get` 只有在你传入 `adjust` 时才会把这个
 
 ## 一个假设序列，用来区分乘法和减法
 
-下面的价格是为了把两种算法分开而设的，不是某只股票的行情，也不是文档里的 `ex_factor` 公式。假设除权前两天的价格是 20 和 22，除权日价格是 11，按 2 合 1 把除权前的价格分别乘 0.5、减 11：
+下面的价格是为了把两种算法分开而设的，不是某只股票的行情，也不是文档里的 `ex_factor` 公式。除权前两天的价格取 20 和 22，除权日价格取 11。假设发生 [1 拆 2](https://www.investor.gov/introduction-investing/investing-basics/glossary/stock-split)，每股对应的理论价格减半。为对比两种算法，分别把拆分前的价格乘 0.5 或减 11：
 
 ```python
 def simple_returns(prices: list[float]) -> list[float | None]:
+    if not prices:
+        return []
     out: list[float | None] = [None]
     for prev, cur in zip(prices, prices[1:]):
         out.append(cur / prev - 1)
@@ -45,6 +47,14 @@ def scale_before(prices: list[float], ratio: float, event_at: int) -> list[float
 
 def shift_before(prices: list[float], delta: float, event_at: int) -> list[float]:
     return [p + delta if i < event_at else p for i, p in enumerate(prices)]
+
+
+raw = [20, 22, 11]
+scaled = scale_before(raw, 0.5, 2)
+shifted = shift_before(raw, -11, 2)
+assert scaled == [10, 11, 11] and shifted == [9, 11, 11]
+assert round(simple_returns(scaled)[1], 6) == 0.1
+assert simple_returns(raw)[2] == -0.5
 ```
 
 除权发生在下标 2。比例法得到 `[10, 11, 11]`，除权前一天的收益率仍是 `11/10 - 1`，即 10%。差值法得到 `[9, 11, 11]`，同一段收益率变成 `11/9 - 1`。不复权序列 `[20, 22, 11]` 的最后一段则会把拆分造成的价格跳变算进收益率。这和“比例适合收益率、差值适合绝对价差”的分工一致。0.5 和 11 只是这组假设价格里的数，不是接口里的除权因子。

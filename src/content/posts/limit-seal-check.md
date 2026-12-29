@@ -34,6 +34,12 @@ def side_sealed(at_price: bool, volumes: list[int]) -> bool:
     if not volumes:
         return False
     return sealed(at_price, volumes[0])
+
+
+assert side_sealed(at_limit(11.0, 11.0), [0, 0, 0, 0, 0])
+assert not side_sealed(at_limit(11.0, 11.0), [])
+assert not side_sealed(at_limit(10.99, 11.0), [0])
+assert not at_limit(11.0, None)
 ```
 
 涨停一侧先看 `ask_volumes` 有没有第一档。没有就不算封板，也不读取 `[0]`。有了再用 `side_sealed(at_limit(last, limit_up), ask_volumes)`。跌停一侧换成 `limit_down` 和 `bid_volumes`。最新价离涨停价还有距离时，卖一数量即使是 0，也不把这只标的算成涨停一侧的启发式命中。

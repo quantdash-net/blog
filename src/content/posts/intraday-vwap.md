@@ -6,11 +6,11 @@ category: "量化实战"
 tags: ["日内分时", "VWAP", "Python SDK"]
 ---
 
-文档示例里有一条日内 VWAP：用分时返回的 `amount` 和 `volume`，按累计成交额除以累计成交量再除以 100。下面按同一算式处理这一次返回的片段。`count` 必须显式传入；不要把片段当成整段交易日。
+文档示例里有一条日内 VWAP：用分时返回的 `amount` 和 `volume`，按累计成交额除以累计成交量再除以 100。下面按同一算式处理这一次返回的片段。`count` 可省略，默认最多取 100 根。这里显式指定上限；不要把片段当成整段交易日。
 
 ## 显式传入 count
 
-[分时接口](https://docs.quantdash.net/zh-hans/api-reference/%E6%97%A5%E5%86%85%E5%88%86%E6%97%B6/%E8%8E%B7%E5%8F%96%E6%97%A5%E5%86%85%E5%88%86%E6%97%B6%E6%95%B0%E6%8D%AE.md) 把 `count` 定义成最大返回条数，默认 100，最大 10000。周期默认 `1m`，也可用 `5m`、`15m`、`30m`、`60m`。分钟线在简介里标注为 A 股，例子用沪深代码。
+[分时接口](https://docs.quantdash.net/zh-hans/api-reference/%E6%97%A5%E5%86%85%E5%88%86%E6%97%B6/%E8%8E%B7%E5%8F%96%E6%97%A5%E5%86%85%E5%88%86%E6%97%B6%E6%95%B0%E6%8D%AE.md) 把 `count` 定义成最大返回条数，默认 100，最大 10000。周期默认 `1m`，也可用 `5m`、`10m`、`15m`、`30m`、`60m`。分钟线在简介里标注为 A 股，例子用沪深代码。
 
 ~~~python
 import os
@@ -55,6 +55,16 @@ def running_vwap(rows: list[dict]) -> list[dict]:
             "vwap": vwap,
         })
     return out
+
+
+# 构造数据。第一分钟无成交，第四分钟沿用已有累计值。
+sample = [
+    {"timestamp": 100, "amount": 0, "volume": 0, "close": 10},
+    {"timestamp": 200, "amount": 2000, "volume": 2, "close": 10},
+    {"timestamp": 300, "amount": 1300, "volume": 1, "close": 13},
+    {"timestamp": 400, "amount": 0, "volume": 0, "close": 13},
+]
+assert [r["vwap"] for r in running_vwap(sample)] == [None, 10.0, 11.0, 11.0]
 ~~~
 
 最后一根的 `vwap` 只概括这次返回片段的累计，不是已经收盘的日均价。盘中还会随新的分钟线更新。
@@ -67,6 +77,8 @@ def running_vwap(rows: list[dict]) -> list[dict]:
 
 **问：为什么公式里要乘 100？**
 
-答：算式与文档示例一致。文档没有单独说明 `volume` / `amount` 的单位，使用时按文档示例处理。
+这个例子沿用 SDK 文档中沪市股票的换算方式，假设成交量以手计、每手 100 股，成交额以元计。如果数据已经用股计量，分母就不应再乘 100。
+
+可以逐根检查成交均价是否接近该分钟的高低价区间。遇到超出区间的记录，先检查单位、成交量取整和字段口径，保留异常记录待核对。不要只根据累计结果看起来接近股价就认定每一根都准确。
 
 > 示例算式见 [示例代码](https://docs.quantdash.net/zh-Hans/sdk/python-examples)。参数见 [获取日内分时数据](https://docs.quantdash.net/zh-hans/api-reference/%E6%97%A5%E5%86%85%E5%88%86%E6%97%B6/%E8%8E%B7%E5%8F%96%E6%97%A5%E5%86%85%E5%88%86%E6%97%B6%E6%95%B0%E6%8D%AE.md)。示例分钟不是行情。

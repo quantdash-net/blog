@@ -14,14 +14,20 @@ tags: ["五档盘口", "批量接口", "Python SDK"]
 
 ~~~python
 import os
-from quantdash import QuantDash
+from quantdash import QuantDash, PermissionError as QuantDashPermissionError
 
 qd = QuantDash(api_key=os.environ["QUANTDASH_API_KEY"])
 requested = ["600519.SH", "000001.SZ", "600000.SH"]
-books = qd.depth.batch(requested)
+try:
+    books = qd.depth.batch(requested)
+except QuantDashPermissionError:
+    books = None
+    print("当前 Key 无法查询批量五档，请在控制台核对接口权限。")
 ~~~
 
-请求了但没有出现在返回字典里的代码，单独记下来。不要给它补一份数量为 0 的盘口。
+用同一把 Key 核验时，单只 `depth.get` 返回了五档，批量 `depth.batch` 返回 HTTP 403。两种调用需要分别确认权限。示例把权限不足记为 `None`，此时停止处理，不要把整批记成零挂单或缺代码。
+
+只有成功取得字典后，才检查哪些代码没有返回。下方计算用构造数据，可以单独运行，无需 Key。
 
 ## 两侧分别加总
 
@@ -68,7 +74,11 @@ sample_books = {
         "ask_volumes": [],
     },
 }
-print(level_volume_summary(sample_books, ["600519.SH", "000001.SZ", "600000.SH"]))
+result = level_volume_summary(sample_books, ["600519.SH", "000001.SZ", "600000.SH"])
+assert result["missing"] == ["600000.SH"]
+assert result["rows"][0]["bid_ask_ratio"] == 2.0
+assert result["rows"][1]["bid_ask_ratio"] is None
+print(result)
 ~~~
 
 构造示例里，`600519.SH` 的买五档合计是 320，卖五档合计是 160，比值是 2.0。`000001.SZ` 的卖出数量是空数组，卖五档合计和比值都留空。`600000.SH` 没有返回，放进 `missing`。

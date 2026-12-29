@@ -53,6 +53,16 @@ def share_table(records: list[dict], requested: list[str]) -> dict:
     rows = [share_row(row) for row in records]
     missing = [symbol for symbol in requested if symbol not in found]
     return {"missing": missing, "rows": rows}
+
+
+sample = [
+    {"symbol": "A", "ext": {"float_shares": 75, "total_shares": 100}},
+    {"symbol": "B", "ext": {"float_shares": 0, "total_shares": 0}},
+    {"symbol": "C"},
+]
+table = share_table(sample, ["A", "B", "C", "D"])
+assert [r["float_to_total"] for r in table["rows"]] == [0.75, None, None]
+assert table["missing"] == ["D"]
 ```
 
 流通股本除以总股本，只在两个数都存在、并且总股本大于 0 时计算。缺任何一个，比例留空。这个比例不是快照里的 `ext.turnover_rate`。换手率是另一列，已经是小数。
