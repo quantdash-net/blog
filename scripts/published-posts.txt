@@ -1,3 +1,4 @@
+ashare-market-breadth
 backtest-market-data-pitfalls
 batch-daily-close-panel
 bollinger-close
@@ -23,6 +24,7 @@ historical-minute-klines
 instrument-symbol-exchange-check
 intraday-batch-last-bars
 intraday-cumulative-volume
+intraday-extreme-order
 intraday-period-5m
 intraday-session-range
 intraday-vwap
