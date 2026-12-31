@@ -4,6 +4,7 @@ batch-daily-close-panel
 bollinger-close
 choose-market-data-api
 columnar-kline-rows
+daily-amount-volume-scale
 daily-atr-14
 daily-bar-range-pct
 daily-bars-backward-paging
@@ -15,6 +16,7 @@ depth-batch-level-volume-sum
 document-compare-tushare-akshare-quantdash
 drop-bars-before-listing
 end-time-last-n-daily
+etf-return-pair-correlation
 ex-factor-dates
 five-level-spread
 forward-none-close-table

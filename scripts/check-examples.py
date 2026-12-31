@@ -8,6 +8,8 @@ from pathlib import Path
 POSTS = Path(__file__).resolve().parents[1] / "src/content/posts"
 # Zero-based Python block indices. Network examples are syntax-checked only.
 SAMPLES = {
+    "daily-amount-volume-scale": (0, 1),
+    "etf-return-pair-correlation": (0, 1),
     "ashare-market-breadth": (0, 1),
     "intraday-extreme-order": (0, 1),
     **dict.fromkeys((
@@ -56,7 +58,7 @@ def check():
                         alias.name for alias in node.names
                     ]
                     assert set(modules) <= {"math", "decimal", "datetime", "zoneinfo",
-                                            "sqlite3", "contextlib"}, label
+                                            "sqlite3", "contextlib", "statistics"}, label
             scope = scopes.setdefault(file.stem, {})
             with contextlib.redirect_stdout(io.StringIO()):
                 exec(compile(tree, label, "exec"), scope)
