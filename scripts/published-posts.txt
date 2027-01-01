@@ -2,6 +2,7 @@ ashare-market-breadth
 backtest-market-data-pitfalls
 batch-daily-close-panel
 bollinger-close
+calendar-year-return
 choose-market-data-api
 columnar-kline-rows
 daily-amount-volume-scale
@@ -34,6 +35,7 @@ kline-adjust-and-timestamps
 kline-quality-checks
 limit-seal-check
 market-data-request-errors
+minute-to-half-hour
 multi-market-klines
 python-sdk-klines-quotes-tutorial
 quote-snapshot-day-position

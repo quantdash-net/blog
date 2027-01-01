@@ -8,6 +8,8 @@ from pathlib import Path
 POSTS = Path(__file__).resolve().parents[1] / "src/content/posts"
 # Zero-based Python block indices. Network examples are syntax-checked only.
 SAMPLES = {
+    "calendar-year-return": (0, 1),
+    "minute-to-half-hour": (0, 1),
     "daily-amount-volume-scale": (0, 1),
     "etf-return-pair-correlation": (0, 1),
     "ashare-market-breadth": (0, 1),
