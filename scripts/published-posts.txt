@@ -37,6 +37,7 @@ limit-seal-check
 market-data-request-errors
 minute-to-half-hour
 multi-market-klines
+premarket-us-close
 python-sdk-klines-quotes-tutorial
 quote-snapshot-day-position
 quote-timestamp-market-time
@@ -45,6 +46,7 @@ quotes-symbols-or-universe
 round-to-tick-size
 share-capital-table
 sqlite-daily-bars
+sqlite-report-snapshots
 two-symbol-aligned-returns
 volume-ratio-days
 weekly-close-series
